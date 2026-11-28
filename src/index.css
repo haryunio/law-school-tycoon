@@ -86,3 +86,11 @@
 input[type="range"] {
   accent-color: #d9a73e;
 }
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

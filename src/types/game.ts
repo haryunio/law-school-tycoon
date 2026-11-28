@@ -478,6 +478,7 @@ export interface GameState {
   financialLogs: FinancialLogEntry[];
 
   mainView: MainViewMode;
+  mobileShowManagement: boolean;
   activeManagementTab: ManagementTab;
   selectedStudentId: string | null;
   activeModal: ActiveModal;

@@ -76,12 +76,13 @@ export function getCampusMetrics(
   gridSize: number,
   camera: CameraState
 ) {
-  const baseTileW = Math.min(52, Math.max(24, (width * 0.72) / gridSize));
+  const fillRatio = width < 520 ? 0.92 : 0.72;
+  const baseTileW = Math.min(52, Math.max(22, (width * fillRatio) / gridSize));
   const tileW = baseTileW * camera.zoom;
   const tileH = tileW * 0.5;
   const originX = width / 2 + camera.panX;
   const totalDiamondH = gridSize * tileH;
-  const originY = (height - totalDiamondH) / 2 + 20 + camera.panY;
+  const originY = (height - totalDiamondH) / 2 + 16 + camera.panY;
   return { tileW, tileH, originX, originY };
 }
 

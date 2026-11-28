@@ -42,6 +42,11 @@ export function CampusCanvas() {
     origPanY: 0,
     moved: false,
   });
+  const pinchRef = useRef<{ active: boolean; startDist: number; startZoom: number }>({
+    active: false,
+    startDist: 0,
+    startZoom: 1,
+  });
 
   const gridSize = useGameStore((s) => s.gridSize);
   const facilities = useGameStore((s) => s.facilities);
@@ -320,7 +325,7 @@ export function CampusCanvas() {
     >
       <canvas
         ref={canvasRef}
-        className={`block w-full h-full ${
+        className={`block w-full h-full touch-none ${
           placingFacilityType || movingFacilityId
             ? 'cursor-crosshair'
             : hoveredLabel
@@ -330,6 +335,94 @@ export function CampusCanvas() {
         onWheel={(e) => {
           e.preventDefault();
           adjustZoom(e.deltaY < 0 ? 0.1 : -0.1);
+        }}
+        onTouchStart={(e) => {
+          if (e.touches.length === 2) {
+            const dist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            pinchRef.current = { active: true, startDist: dist, startZoom: cameraRef.current.zoom };
+            dragRef.current.dragging = false;
+            return;
+          }
+          if (e.touches.length === 1) {
+            const t = e.touches[0];
+            dragRef.current = {
+              dragging: true,
+              startX: t.clientX,
+              startY: t.clientY,
+              origPanX: cameraRef.current.panX,
+              origPanY: cameraRef.current.panY,
+              moved: false,
+            };
+            const pt = getPointerCoords(t.clientX, t.clientY);
+            if (pt && pt.tile.gx >= 0 && pt.tile.gy >= 0 && pt.tile.gx < gridSize && pt.tile.gy < gridSize) {
+              hoveredTileRef.current = pt.tile;
+            }
+          }
+        }}
+        onTouchMove={(e) => {
+          if (e.touches.length === 2 && pinchRef.current.active) {
+            const dist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            if (pinchRef.current.startDist > 0) {
+              const nextZoom = clamp(
+                Math.round((pinchRef.current.startZoom * (dist / pinchRef.current.startDist)) * 100) / 100,
+                0.65,
+                1.9
+              );
+              cameraRef.current.zoom = nextZoom;
+              setZoomDisplay(Math.round(nextZoom * 100));
+            }
+            return;
+          }
+          if (e.touches.length === 1 && dragRef.current.dragging) {
+            const t = e.touches[0];
+            const dx = t.clientX - dragRef.current.startX;
+            const dy = t.clientY - dragRef.current.startY;
+            if (Math.hypot(dx, dy) > 8) {
+              dragRef.current.moved = true;
+              cameraRef.current.panX = dragRef.current.origPanX + dx;
+              cameraRef.current.panY = dragRef.current.origPanY + dy;
+            }
+          }
+        }}
+        onTouchEnd={(e) => {
+          if (pinchRef.current.active && e.touches.length < 2) {
+            pinchRef.current.active = false;
+            return;
+          }
+          const wasMoved = dragRef.current.moved;
+          dragRef.current.dragging = false;
+          if (wasMoved || e.changedTouches.length === 0) return;
+
+          const t = e.changedTouches[0];
+          const pt = getPointerCoords(t.clientX, t.clientY);
+          if (!pt) return;
+
+          if (movingFacilityId) {
+            moveFacilityTo(movingFacilityId, pt.tile.gx, pt.tile.gy);
+            return;
+          }
+          if (placingFacilityType) {
+            placeFacilityAt(placingFacilityType, pt.tile.gx, pt.tile.gy);
+            return;
+          }
+          const hitAgent = findStudentAgentAt(pt.mx, pt.my);
+          if (hitAgent?.studentId) {
+            setSelectedFacilityId(null);
+            selectStudent(hitAgent.studentId);
+            return;
+          }
+          const hitFac = findFacilityAtTile(pt.tile.gx, pt.tile.gy);
+          if (hitFac) {
+            setSelectedFacilityId(hitFac.id === selectedFacilityId ? null : hitFac.id);
+          } else {
+            setSelectedFacilityId(null);
+          }
         }}
         onMouseDown={(e) => {
           if (e.button !== 0) return;
@@ -421,29 +514,27 @@ export function CampusCanvas() {
       />
 
       {/* Top-Left Campus KPI Strip */}
-      <div className="absolute top-3 left-3 flex flex-wrap gap-2 pointer-events-none">
-        <div className="px-2.5 py-1.5 rounded-lg bg-[#0b1222]/90 border border-slate-700/70 backdrop-blur-sm flex items-center gap-2 text-[11px]">
-          <Building2 className="w-3.5 h-3.5 text-amber-400" />
-          <span className="text-slate-400">부지</span>
+      <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5 pointer-events-none max-w-[58%] sm:max-w-none">
+        <div className="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-[#0b1222]/90 border border-slate-700/70 backdrop-blur-sm flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px]">
+          <Building2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400 shrink-0" />
           <span className="font-bold text-slate-100 tabular-nums">
             {gridSize}×{gridSize}
           </span>
           <span className="text-slate-600">|</span>
-          <span className="text-slate-400">시설</span>
           <span className="font-bold text-amber-200 tabular-nums">{facilities.length}동</span>
           {campusBonuses.synergyCount > 0 && (
-            <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-bold">
-              시너지 +{campusBonuses.synergyCount}
+            <span className="px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-bold">
+              +{campusBonuses.synergyCount}
             </span>
           )}
           {campusBonuses.noisePenaltyCount > 0 && (
-            <span className="px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-bold">
-              소음민원 {campusBonuses.noisePenaltyCount}
+            <span className="px-1 py-0.2 rounded bg-rose-500/20 text-rose-300 font-bold">
+              소음{campusBonuses.noisePenaltyCount}
             </span>
           )}
         </div>
 
-        <div className="px-2.5 py-1.5 rounded-lg bg-[#0b1222]/90 border border-slate-700/70 backdrop-blur-sm flex items-center gap-2 text-[11px]">
+        <div className="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-[#0b1222]/90 border border-slate-700/70 backdrop-blur-sm items-center gap-2 text-[11px]">
           <Users className="w-3.5 h-3.5 text-sky-400" />
           <span className="text-slate-400">열람실 수용</span>
           <span
@@ -455,7 +546,7 @@ export function CampusCanvas() {
           </span>
         </div>
 
-        <div className="px-2.5 py-1.5 rounded-lg bg-[#0b1222]/90 border border-slate-700/70 backdrop-blur-sm flex items-center gap-2 text-[11px]">
+        <div className="hidden md:flex px-2.5 py-1.5 rounded-lg bg-[#0b1222]/90 border border-slate-700/70 backdrop-blur-sm items-center gap-2 text-[11px]">
           <Cpu className="w-3.5 h-3.5 text-emerald-400" />
           <span className="text-slate-400">CBT</span>
           <span className="font-bold text-emerald-300 tabular-nums">+{campusBonuses.cbtBonus}%</span>
@@ -470,17 +561,13 @@ export function CampusCanvas() {
 
       {/* Moving Mode Banner */}
       {movingFacility && (
-        <div className="absolute top-14 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-sky-950/95 border-2 border-sky-400/75 shadow-2xl flex items-center gap-3 text-xs">
-          <span className="font-extrabold text-sky-200">
-            📦 [{FACILITY_SPECS[movingFacility.type].name}] 이동 모드 (
-            {FACILITY_SPECS[movingFacility.type].width}×{FACILITY_SPECS[movingFacility.type].height})
-          </span>
-          <span className="text-slate-300 text-[11px]">
-            파란 타일을 클릭해 옮기기 (우클릭/ESC 취소)
+        <div className="absolute top-12 sm:top-14 left-1/2 -translate-x-1/2 w-[92%] sm:w-auto px-3 sm:px-4 py-2 rounded-xl bg-sky-950/95 border-2 border-sky-400/75 shadow-2xl flex items-center justify-between sm:justify-center gap-2 sm:gap-3 text-[11px] sm:text-xs">
+          <span className="font-extrabold text-sky-200 truncate">
+            📦 [{FACILITY_SPECS[movingFacility.type].shortName}] 이동 모드: 원하는 타일 터치
           </span>
           <button
             onClick={() => setMovingFacility(null)}
-            className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[10px] cursor-pointer"
+            className="shrink-0 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[10px] cursor-pointer"
           >
             취소
           </button>
@@ -489,17 +576,13 @@ export function CampusCanvas() {
 
       {/* Placement Mode Banner */}
       {placingFacilityType && (
-        <div className="absolute top-14 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-emerald-950/95 border-2 border-emerald-400/75 shadow-2xl flex items-center gap-3 text-xs">
-          <span className="font-extrabold text-emerald-200">
-            🏗️ [{FACILITY_SPECS[placingFacilityType].name}] 배치 모드 ({FACILITY_SPECS[placingFacilityType].width}×
-            {FACILITY_SPECS[placingFacilityType].height})
-          </span>
-          <span className="text-slate-300 text-[11px]">
-            초록 타일을 클릭해 건설 (우클릭/ESC 취소)
+        <div className="absolute top-12 sm:top-14 left-1/2 -translate-x-1/2 w-[92%] sm:w-auto px-3 sm:px-4 py-2 rounded-xl bg-emerald-950/95 border-2 border-emerald-400/75 shadow-2xl flex items-center justify-between sm:justify-center gap-2 sm:gap-3 text-[11px] sm:text-xs">
+          <span className="font-extrabold text-emerald-200 truncate">
+            🏗️ [{FACILITY_SPECS[placingFacilityType].shortName}] 배치 모드: 빈 타일 터치
           </span>
           <button
             onClick={() => setPlacingFacility(null)}
-            className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[10px] cursor-pointer"
+            className="shrink-0 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[10px] cursor-pointer"
           >
             취소
           </button>
@@ -507,29 +590,29 @@ export function CampusCanvas() {
       )}
 
       {/* Top-Right Camera & Build Controls */}
-      <div className="absolute top-3 right-3 flex items-center gap-1.5">
+      <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
         <div className="flex items-center bg-[#0b1222]/90 border border-slate-700/70 rounded-lg p-0.5 backdrop-blur-sm">
           <button
             onClick={() => adjustZoom(-0.15)}
             title="축소"
-            className="p-1.5 text-slate-300 hover:text-amber-300 cursor-pointer"
+            className="p-1 sm:p-1.5 text-slate-300 hover:text-amber-300 cursor-pointer"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
-          <span className="px-1.5 text-[10px] font-bold text-slate-300 tabular-nums">
+          <span className="hidden sm:inline px-1.5 text-[10px] font-bold text-slate-300 tabular-nums">
             {zoomDisplay}%
           </span>
           <button
             onClick={() => adjustZoom(0.15)}
             title="확대"
-            className="p-1.5 text-slate-300 hover:text-amber-300 cursor-pointer"
+            className="p-1 sm:p-1.5 text-slate-300 hover:text-amber-300 cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={resetCamera}
             title="시점 초기화"
-            className="p-1.5 text-slate-400 hover:text-amber-300 border-l border-slate-700/70 cursor-pointer"
+            className="p-1 sm:p-1.5 text-slate-400 hover:text-amber-300 border-l border-slate-700/70 cursor-pointer"
           >
             <LocateFixed className="w-3.5 h-3.5" />
           </button>
@@ -537,15 +620,16 @@ export function CampusCanvas() {
 
         <button
           onClick={() => setManagementTab('BUILD')}
-          className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold backdrop-blur-sm transition-colors cursor-pointer"
+          className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-[11px] sm:text-xs font-bold backdrop-blur-sm transition-colors cursor-pointer"
         >
-          🏗️ 건축 팔레트
+          🏗️ <span className="hidden sm:inline">건축 팔레트</span>
+          <span className="sm:hidden">건축</span>
         </button>
       </div>
 
-      {/* Selected Facility Upgrade/Demolish Popover */}
+      {/* Selected Facility Upgrade/Move/Demolish Popover */}
       {selectedFacility && (
-        <div className="absolute bottom-14 right-3 w-72 rounded-xl bg-[#0e1526]/95 border-2 border-amber-400/65 shadow-2xl p-3.5 space-y-2.5 text-xs backdrop-blur-md">
+        <div className="absolute bottom-2.5 left-2.5 right-2.5 sm:left-auto sm:bottom-14 sm:right-3 sm:w-72 rounded-xl bg-[#0e1526]/95 border-2 border-amber-400/65 shadow-2xl p-3.5 space-y-2.5 text-xs backdrop-blur-md">
           {(() => {
             const spec = FACILITY_SPECS[selectedFacility.type];
             const upgradeCost = Math.round(
@@ -640,8 +724,8 @@ export function CampusCanvas() {
         </div>
       )}
 
-      {/* Bottom Legend & Interactive Hint */}
-      <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      {/* Bottom Legend & Interactive Hint (hidden on narrow phones to keep campus spacious) */}
+      <div className="hidden sm:flex absolute bottom-3 left-3 right-3 flex-wrap items-center justify-between gap-2 pointer-events-none">
         <div className="px-3 py-1.5 rounded-lg bg-[#0b1222]/85 border border-slate-800/80 text-[11px] text-slate-300 flex items-center gap-3">
           <span>👑 슈퍼노바</span>
           <span>⭐ 특이정성</span>

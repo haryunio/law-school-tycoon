@@ -29,7 +29,7 @@ export function ManagementPanel() {
   const setManagementTab = useGameStore((s) => s.setManagementTab);
 
   return (
-    <aside className="h-full flex flex-col bg-[#0b1120] border-l border-slate-800/90 overflow-hidden">
+    <aside className="h-full flex flex-col bg-[#0b1120] lg:border-l border-slate-800/90 overflow-hidden">
       {/* 6 Management Tabs Grid */}
       <div className="shrink-0 p-2 bg-[#0e1526] border-b border-slate-800/90">
         <div className="grid grid-cols-6 gap-1">

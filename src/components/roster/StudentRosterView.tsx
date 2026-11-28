@@ -193,14 +193,14 @@ export function StudentRosterView() {
           </div>
 
           {/* Search */}
-          <div className="relative">
+          <div className="relative w-full sm:w-48">
             <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="이름, 학부, 특이정성 검색"
-              className="pl-8 pr-3 py-1 rounded-md bg-slate-900/90 border border-slate-700/70 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-amber-400/60 w-48"
+              className="pl-8 pr-3 py-1.5 sm:py-1 rounded-md bg-slate-900/90 border border-slate-700/70 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-amber-400/60 w-full"
             />
           </div>
         </div>
@@ -242,7 +242,7 @@ export function StudentRosterView() {
 
       {/* Table */}
       <div className="flex-1 overflow-auto">
-        <table className="w-full text-left border-collapse text-xs">
+        <table className="w-full min-w-[680px] text-left border-collapse text-xs">
           <thead className="sticky top-0 z-10 bg-[#0f172a] text-slate-400 border-b border-slate-800 text-[11px]">
             <tr>
               <th

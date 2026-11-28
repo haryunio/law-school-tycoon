@@ -45,17 +45,17 @@ function PixelLogoHeader() {
   return (
     <div className="text-center space-y-3">
       <PixelScalesEmblem />
-      <div className="inline-block px-6 py-4 rounded-xl bg-[#0d1527] border-2 border-amber-400/70 shadow-[4px_4px_0px_0px_rgba(217,167,62,0.55),0_0_40px_rgba(245,158,11,0.18)]">
+      <div className="inline-block max-w-full px-4 py-3.5 sm:px-6 sm:py-4 rounded-xl bg-[#0d1527] border-2 border-amber-400/70 shadow-[4px_4px_0px_0px_rgba(217,167,62,0.55),0_0_40px_rgba(245,158,11,0.18)]">
         <div
-          className="text-3xl sm:text-5xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600"
+          className="text-2xl sm:text-5xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600 whitespace-nowrap"
           style={{
             textShadow: '0 3px 0 rgba(120, 53, 15, 0.55)',
-            letterSpacing: '0.14em',
+            letterSpacing: '0.12em',
           }}
         >
           로스쿨 타이쿤
         </div>
-        <div className="mt-2 flex items-center justify-center gap-2 text-[11px] font-mono tracking-[0.28em] text-emerald-300/90 uppercase">
+        <div className="mt-2 flex items-center justify-center gap-2 text-[10px] sm:text-[11px] font-mono tracking-[0.22em] sm:tracking-[0.28em] text-emerald-300/90 uppercase">
           <span className="inline-block w-2 h-2 bg-amber-400" />
           <span>LAW SCHOOL TYCOON</span>
           <span className="inline-block w-2 h-2 bg-amber-400" />

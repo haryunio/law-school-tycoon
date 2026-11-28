@@ -29,8 +29,8 @@ export function EventPopup() {
   if (!modal) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-xl max-h-[88vh] flex flex-col rounded-2xl bg-[#0e1526] border border-amber-400/50 shadow-[0_0_50px_rgba(0,0,0,0.75)] overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
+      <div className="w-full max-w-xl max-h-[90dvh] flex flex-col rounded-2xl bg-[#0e1526] border border-amber-400/50 shadow-[0_0_50px_rgba(0,0,0,0.75)] overflow-hidden">
         {/* 2월 신입생 입학 모달 */}
         {modal.kind === 'ADMISSION' && (
           <>

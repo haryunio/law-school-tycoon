@@ -110,7 +110,7 @@ export function HallOfFameView() {
             </p>
           </div>
         ) : (
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full min-w-[640px] text-left border-collapse text-xs">
             <thead className="sticky top-0 bg-[#0f172a] text-slate-400 border-b border-slate-800 text-[11px]">
               <tr>
                 <th className="py-2 px-3">졸업/기수</th>

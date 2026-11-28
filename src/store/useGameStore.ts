@@ -61,6 +61,7 @@ export interface GameActions {
   advanceMonth: () => void;
   setSpeed: (speed: 0 | 1 | 2 | 4) => void;
   setMainView: (view: MainViewMode) => void;
+  setMobileShowManagement: (show: boolean) => void;
   setManagementTab: (tab: ManagementTab) => void;
   selectStudent: (studentId: string | null) => void;
   closeModal: () => void;
@@ -286,6 +287,7 @@ function createFreshGameState(
     ],
 
     mainView: 'CAMPUS',
+    mobileShowManagement: false,
     activeManagementTab: 'FACULTY',
     selectedStudentId: null,
     activeModal: null,
@@ -1386,15 +1388,22 @@ export const useGameStore = create<GameStore>()(
         playSfx('click', get().soundEnabled);
         set({
           mainView,
+          mobileShowManagement: false,
           placingFacilityType: mainView === 'CAMPUS' ? get().placingFacilityType : null,
           movingFacilityId: mainView === 'CAMPUS' ? get().movingFacilityId : null,
         });
+      },
+
+      setMobileShowManagement: (show) => {
+        playSfx('click', get().soundEnabled);
+        set({ mobileShowManagement: show, selectedStudentId: null });
       },
 
       setManagementTab: (tab) => {
         playSfx('click', get().soundEnabled);
         set((s) => ({
           activeManagementTab: tab,
+          mobileShowManagement: tab !== null,
           selectedStudentId: null,
           mainView: tab === 'BUILD' ? 'CAMPUS' : s.mainView,
           placingFacilityType: tab === 'BUILD' ? s.placingFacilityType : null,
@@ -1420,6 +1429,7 @@ export const useGameStore = create<GameStore>()(
           activeModal: null,
           mainView: modal.targetView ?? s.mainView,
           activeManagementTab: modal.targetTab ?? s.activeManagementTab,
+          mobileShowManagement: Boolean(modal.targetTab),
           selectedStudentId: null,
         }));
       },
@@ -2223,6 +2233,7 @@ export const useGameStore = create<GameStore>()(
           placingFacilityType: type,
           movingFacilityId: null,
           mainView: type ? 'CAMPUS' : s.mainView,
+          mobileShowManagement: type ? false : s.mobileShowManagement,
         }));
       },
 
@@ -2232,6 +2243,7 @@ export const useGameStore = create<GameStore>()(
           movingFacilityId: facilityId,
           placingFacilityType: null,
           mainView: facilityId ? 'CAMPUS' : s.mainView,
+          mobileShowManagement: facilityId ? false : s.mobileShowManagement,
         }));
       },
 
@@ -2565,6 +2577,7 @@ export const useGameStore = create<GameStore>()(
           celebration: _c,
           placingFacilityType: _p,
           movingFacilityId: _m,
+          mobileShowManagement: _mm,
           ...persisted
         } = state;
         return persisted;
