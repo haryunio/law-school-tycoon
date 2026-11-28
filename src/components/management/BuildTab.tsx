@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowUpCircle, Building2, Expand, Hammer, MapPin, Trash2 } from 'lucide-react';
+import { ArrowUpCircle, Building2, Expand, Hammer, MapPin, Move, Trash2 } from 'lucide-react';
 import { FACILITY_LIST, FACILITY_SPECS, calculateFacilitySynergies } from '../../data/facilities';
 import { useGameStore } from '../../store/useGameStore';
 import { formatManWon } from '../../utils/format';
@@ -9,8 +9,10 @@ export function BuildTab() {
   const gridSize = useGameStore((s) => s.gridSize);
   const budget = useGameStore((s) => s.budget);
   const placingFacilityType = useGameStore((s) => s.placingFacilityType);
+  const movingFacilityId = useGameStore((s) => s.movingFacilityId);
 
   const setPlacingFacility = useGameStore((s) => s.setPlacingFacility);
+  const setMovingFacility = useGameStore((s) => s.setMovingFacility);
   const buildFacility = useGameStore((s) => s.buildFacility);
   const upgradeFacility = useGameStore((s) => s.upgradeFacility);
   const demolishFacility = useGameStore((s) => s.demolishFacility);
@@ -87,10 +89,10 @@ export function BuildTab() {
         </div>
       )}
 
-      {/* 10 Facility Build Palette */}
+      {/* Facility Build Palette */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <span className="font-bold text-slate-200">신규 시설 건축 (10종)</span>
+          <span className="font-bold text-slate-200">신규 시설 건축 ({FACILITY_LIST.length}종)</span>
           {placingFacilityType && (
             <button
               onClick={() => setPlacingFacility(null)}
@@ -166,18 +168,23 @@ export function BuildTab() {
         })}
       </div>
 
-      {/* Existing Facilities Upgrade & Demolish List */}
+      {/* Existing Facilities Upgrade, Move & Demolish List */}
       <div className="space-y-1.5 pt-2 border-t border-slate-800">
-        <div className="font-bold text-slate-200">보유 시설 리모델링 / 철거</div>
+        <div className="font-bold text-slate-200">보유 시설 리모델링 / 이동 / 철거</div>
         <div className="space-y-1.5">
           {facilities.map((fac) => {
             const spec = FACILITY_SPECS[fac.type];
             const upgradeCost = Math.round(spec.buildCost * (fac.level === 1 ? 0.75 : 1.1));
             const isMax = fac.level >= 3;
+            const isMoving = movingFacilityId === fac.id;
             return (
               <div
                 key={fac.id}
-                className="px-2.5 py-2 rounded-lg bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-2"
+                className={`px-2.5 py-2 rounded-lg border flex items-center justify-between gap-2 ${
+                  isMoving
+                    ? 'bg-sky-950/40 border-sky-400/70'
+                    : 'bg-slate-900/70 border-slate-800'
+                }`}
               >
                 <div className="min-w-0 truncate">
                   <span className="font-semibold text-slate-200">{spec.name}</span>
@@ -198,6 +205,17 @@ export function BuildTab() {
                       Lv.{fac.level + 1} ({formatManWon(upgradeCost)})
                     </button>
                   )}
+                  <button
+                    onClick={() => setMovingFacility(isMoving ? null : fac.id)}
+                    title="건물 위치 이동"
+                    className={`p-1 rounded cursor-pointer ${
+                      isMoving
+                        ? 'bg-sky-500 text-slate-950'
+                        : 'bg-slate-800 hover:bg-sky-950/70 text-slate-300 hover:text-sky-300'
+                    }`}
+                  >
+                    <Move className="w-3 h-3" />
+                  </button>
                   <button
                     onClick={() => demolishFacility(fac.id)}
                     title="철거 (50% 환급)"

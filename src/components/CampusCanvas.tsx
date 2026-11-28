@@ -4,6 +4,7 @@ import {
   Building2,
   Cpu,
   LocateFixed,
+  Move,
   ShieldCheck,
   Trash2,
   Users,
@@ -51,11 +52,14 @@ export function CampusCanvas() {
   const deanPatrol = useGameStore((s) => s.policies.deanPatrol);
   const speed = useGameStore((s) => s.speed);
   const placingFacilityType = useGameStore((s) => s.placingFacilityType);
+  const movingFacilityId = useGameStore((s) => s.movingFacilityId);
 
   const selectStudent = useGameStore((s) => s.selectStudent);
   const setManagementTab = useGameStore((s) => s.setManagementTab);
   const setPlacingFacility = useGameStore((s) => s.setPlacingFacility);
+  const setMovingFacility = useGameStore((s) => s.setMovingFacility);
   const placeFacilityAt = useGameStore((s) => s.placeFacilityAt);
+  const moveFacilityTo = useGameStore((s) => s.moveFacilityTo);
   const upgradeFacility = useGameStore((s) => s.upgradeFacility);
   const demolishFacility = useGameStore((s) => s.demolishFacility);
 
@@ -74,6 +78,10 @@ export function CampusCanvas() {
     () => facilities.find((f) => f.id === selectedFacilityId) ?? null,
     [facilities, selectedFacilityId]
   );
+  const movingFacility = useMemo(
+    () => (movingFacilityId ? facilities.find((f) => f.id === movingFacilityId) ?? null : null),
+    [facilities, movingFacilityId]
+  );
   const selectedFacSynergies = useMemo(
     () =>
       selectedFacilityId
@@ -82,17 +90,18 @@ export function CampusCanvas() {
     [allSynergies, selectedFacilityId]
   );
 
-  // ESC 키로 배치 모드 또는 시설 팝오버 닫기
+  // ESC 키로 배치/이동 모드 또는 시설 팝오버 닫기
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setPlacingFacility(null);
+        setMovingFacility(null);
         setSelectedFacilityId(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [setPlacingFacility]);
+  }, [setPlacingFacility, setMovingFacility]);
 
   // 대표 학생(48명) + 재직 교수 도트 에이전트 동기화
   useEffect(() => {
@@ -238,6 +247,7 @@ export function CampusCanvas() {
             hoveredAgentId: hoveredAgentIdRef.current,
             selectedFacilityId,
             placingFacilityType,
+            movingFacilityId,
           });
           ctx.restore();
         }
@@ -248,7 +258,7 @@ export function CampusCanvas() {
 
     animId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(animId);
-  }, [gridSize, facilities, deanPatrol, speed, month, selectedFacilityId, placingFacilityType]);
+  }, [gridSize, facilities, deanPatrol, speed, month, selectedFacilityId, placingFacilityType, movingFacilityId]);
 
   const getPointerCoords = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
@@ -301,16 +311,17 @@ export function CampusCanvas() {
       ref={containerRef}
       className="relative w-full h-full overflow-hidden select-none bg-[#070b14]"
       onContextMenu={(e) => {
-        if (placingFacilityType) {
+        if (placingFacilityType || movingFacilityId) {
           e.preventDefault();
           setPlacingFacility(null);
+          setMovingFacility(null);
         }
       }}
     >
       <canvas
         ref={canvasRef}
         className={`block w-full h-full ${
-          placingFacilityType
+          placingFacilityType || movingFacilityId
             ? 'cursor-crosshair'
             : hoveredLabel
             ? 'cursor-pointer'
@@ -351,7 +362,7 @@ export function CampusCanvas() {
             hoveredTileRef.current = null;
           }
 
-          if (!placingFacilityType) {
+          if (!placingFacilityType && !movingFacilityId) {
             const hitAgent = findStudentAgentAt(pt.mx, pt.my);
             hoveredAgentIdRef.current = hitAgent?.id ?? null;
             if (hitAgent) {
@@ -372,6 +383,12 @@ export function CampusCanvas() {
 
           const pt = getPointerCoords(e.clientX, e.clientY);
           if (!pt) return;
+
+          // 이동 모드인 경우 해당 타일로 건물 이동
+          if (movingFacilityId) {
+            moveFacilityTo(movingFacilityId, pt.tile.gx, pt.tile.gy);
+            return;
+          }
 
           // 배치 모드인 경우 해당 타일에 시설 신축
           if (placingFacilityType) {
@@ -450,6 +467,25 @@ export function CampusCanvas() {
           </span>
         </div>
       </div>
+
+      {/* Moving Mode Banner */}
+      {movingFacility && (
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-sky-950/95 border-2 border-sky-400/75 shadow-2xl flex items-center gap-3 text-xs">
+          <span className="font-extrabold text-sky-200">
+            📦 [{FACILITY_SPECS[movingFacility.type].name}] 이동 모드 (
+            {FACILITY_SPECS[movingFacility.type].width}×{FACILITY_SPECS[movingFacility.type].height})
+          </span>
+          <span className="text-slate-300 text-[11px]">
+            파란 타일을 클릭해 옮기기 (우클릭/ESC 취소)
+          </span>
+          <button
+            onClick={() => setMovingFacility(null)}
+            className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[10px] cursor-pointer"
+          >
+            취소
+          </button>
+        </div>
+      )}
 
       {/* Placement Mode Banner */}
       {placingFacilityType && (
@@ -558,28 +594,40 @@ export function CampusCanvas() {
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex items-center gap-1.5 pt-1">
                   {selectedFacility.level < 3 ? (
                     <button
                       onClick={() => upgradeFacility(selectedFacility.id)}
                       disabled={budget < upgradeCost}
-                      className="flex-1 py-1.5 px-2.5 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/60 disabled:opacity-40 text-amber-100 font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer"
+                      className="flex-1 py-1.5 px-2 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/60 disabled:opacity-40 text-amber-100 font-bold text-[10px] flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <ArrowUpCircle className="w-3.5 h-3.5" />
                       Lv.{selectedFacility.level + 1} ({formatManWon(upgradeCost)})
                     </button>
                   ) : (
-                    <div className="flex-1 py-1.5 text-center rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold text-[11px]">
-                      최고 레벨 (MAX)
+                    <div className="flex-1 py-1.5 text-center rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold text-[10px]">
+                      MAX
                     </div>
                   )}
+
+                  <button
+                    onClick={() => {
+                      setMovingFacility(selectedFacility.id);
+                      setSelectedFacilityId(null);
+                    }}
+                    className="py-1.5 px-2.5 rounded-lg bg-sky-950/70 hover:bg-sky-900/70 border border-sky-400/50 text-sky-200 font-bold text-[10px] flex items-center gap-1 cursor-pointer"
+                    title="이 건물을 다른 타일로 이동"
+                  >
+                    <Move className="w-3.5 h-3.5" />
+                    이동
+                  </button>
 
                   <button
                     onClick={() => {
                       demolishFacility(selectedFacility.id);
                       setSelectedFacilityId(null);
                     }}
-                    className="py-1.5 px-2.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/50 text-rose-200 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                    className="py-1.5 px-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/50 text-rose-200 font-bold text-[10px] flex items-center gap-1 cursor-pointer"
                     title={`철거 시 ${formatManWon(refund)}원 환급`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />

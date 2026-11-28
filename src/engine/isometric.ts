@@ -196,6 +196,17 @@ function drawFacilityPixelDetails(
       }
       break;
     }
+    case 'MEDIUM_LECTURE_HALL': {
+      // 소형 스크린/화이트보드 + 2열 세미나 책상 + 교탁
+      ctx.fillStyle = '#ede9fe';
+      ctx.fillRect(-10 * s, -9 * s, 20 * s, 4 * s);
+      ctx.fillStyle = '#8b5cf6';
+      ctx.fillRect(-9 * s, -2 * s, 18 * s, 2.5 * s);
+      ctx.fillRect(-8 * s, 2.5 * s, 16 * s, 2.5 * s);
+      ctx.fillStyle = '#c4b5fd';
+      ctx.fillRect(-2 * s, -4.5 * s, 4 * s, 2 * s);
+      break;
+    }
     case 'LECTURE_HALL': {
       // 계단식 좌석 + 대형 화이트보드/프로젝터
       ctx.fillStyle = '#e0e7ff';
@@ -316,6 +327,7 @@ export function renderIsometricCampus(params: {
   hoveredAgentId: string | null;
   selectedFacilityId: string | null;
   placingFacilityType: FacilityType | null;
+  movingFacilityId: string | null;
 }): { facilityScreenCenters: Map<string, { sx: number; sy: number }>; synergies: SynergyBadge[] } {
   const {
     ctx,
@@ -331,6 +343,7 @@ export function renderIsometricCampus(params: {
     hoveredAgentId,
     selectedFacilityId,
     placingFacilityType,
+    movingFacilityId,
   } = params;
 
   ctx.clearRect(0, 0, width, height);
@@ -374,6 +387,7 @@ export function renderIsometricCampus(params: {
 
       const isHovered =
         !placingFacilityType &&
+        !movingFacilityId &&
         hoveredTile &&
         hoveredTile.gx === gx &&
         hoveredTile.gy === gy;
@@ -405,15 +419,21 @@ export function renderIsometricCampus(params: {
   ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  // 2) 배치 모드 프리뷰 (초록=배치 가능 / 빨강=불가)
-  if (placingFacilityType && hoveredTile) {
-    const spec = FACILITY_SPECS[placingFacilityType];
+  // 2) 배치 / 이동 모드 프리뷰 (초록=배치 가능 / 빨강=불가)
+  const movingFacility = movingFacilityId
+    ? facilities.find((f) => f.id === movingFacilityId) ?? null
+    : null;
+  const ghostType = placingFacilityType ?? movingFacility?.type ?? null;
+
+  if (ghostType && hoveredTile) {
+    const spec = FACILITY_SPECS[ghostType];
     const valid = canPlaceFacilityAt(
       gridSize,
       facilities,
-      placingFacilityType,
+      ghostType,
       hoveredTile.gx,
-      hoveredTile.gy
+      hoveredTile.gy,
+      movingFacility?.id
     );
 
     for (let dx = 0; dx < spec.width; dx++) {
@@ -432,9 +452,13 @@ export function renderIsometricCampus(params: {
         ctx.lineTo(p3.sx, p3.sy);
         ctx.closePath();
 
-        ctx.fillStyle = valid ? 'rgba(16, 185, 129, 0.38)' : 'rgba(244, 63, 94, 0.42)';
+        ctx.fillStyle = valid
+          ? movingFacility
+            ? 'rgba(56, 189, 248, 0.38)'
+            : 'rgba(16, 185, 129, 0.38)'
+          : 'rgba(244, 63, 94, 0.42)';
         ctx.fill();
-        ctx.strokeStyle = valid ? '#34d399' : '#fb7185';
+        ctx.strokeStyle = valid ? (movingFacility ? '#38bdf8' : '#34d399') : '#fb7185';
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
@@ -449,6 +473,12 @@ export function renderIsometricCampus(params: {
     const spec = FACILITY_SPECS[fac.type];
     const wallH = (16 + fac.level * 6) * camera.zoom;
     const isSelected = fac.id === selectedFacilityId;
+    const isBeingMoved = fac.id === movingFacilityId;
+
+    if (isBeingMoved) {
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+    }
 
     const top = gridToScreen(fac.gridX, fac.gridY, tileW, tileH, originX, originY);
     const right = gridToScreen(fac.gridX + spec.width, fac.gridY, tileW, tileH, originX, originY);
@@ -547,6 +577,10 @@ export function renderIsometricCampus(params: {
         ctx.fillStyle = syn.positive ? '#a7f3d0' : '#fecdd3';
         ctx.fillText(syn.label, cx, syY + 0.5);
       });
+    }
+
+    if (isBeingMoved) {
+      ctx.restore();
     }
   }
 

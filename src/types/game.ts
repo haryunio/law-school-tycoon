@@ -71,6 +71,7 @@ export type OutputCareer =
 
 export type FacilityType =
   | 'STUDY_ROOM'
+  | 'MEDIUM_LECTURE_HALL'
   | 'LECTURE_HALL'
   | 'PROF_OFFICE'
   | 'MOOT_COURT'
@@ -458,6 +459,7 @@ export interface GameState {
   gridSize: number;
   facilities: PlacedFacility[];
   placingFacilityType: FacilityType | null;
+  movingFacilityId: string | null;
   professors: (Professor | null)[];
   recruitCandidates: Professor[];
   recruitTierUsed: RecruitTier | null;

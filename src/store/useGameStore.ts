@@ -85,9 +85,11 @@ export interface GameActions {
   dismissProfessor: (slotIndex: number) => void;
   clearCandidates: () => void;
 
-  // 경영 패널 3: 캠퍼스 건축 & 확장 (배치 모드 / 업그레이드 / 철거)
+  // 경영 패널 3: 캠퍼스 건축 & 확장 (배치 모드 / 이동 / 업그레이드 / 철거)
   setPlacingFacility: (type: FacilityType | null) => void;
+  setMovingFacility: (facilityId: string | null) => void;
   placeFacilityAt: (type: FacilityType, gridX: number, gridY: number) => boolean;
+  moveFacilityTo: (facilityId: string, gridX: number, gridY: number) => boolean;
   buildFacility: (type: FacilityType) => void;
   upgradeFacility: (facilityId: string) => void;
   demolishFacility: (facilityId: string) => void;
@@ -249,6 +251,7 @@ function createFreshGameState(
     gridSize: 12,
     facilities: INITIAL_FACILITIES.map((f) => ({ ...f })),
     placingFacilityType: null,
+    movingFacilityId: null,
     professors: initialProfessors,
     recruitCandidates: [],
     recruitTierUsed: null,
@@ -1381,7 +1384,11 @@ export const useGameStore = create<GameStore>()(
 
       setMainView: (mainView) => {
         playSfx('click', get().soundEnabled);
-        set({ mainView, placingFacilityType: mainView === 'CAMPUS' ? get().placingFacilityType : null });
+        set({
+          mainView,
+          placingFacilityType: mainView === 'CAMPUS' ? get().placingFacilityType : null,
+          movingFacilityId: mainView === 'CAMPUS' ? get().movingFacilityId : null,
+        });
       },
 
       setManagementTab: (tab) => {
@@ -1391,6 +1398,7 @@ export const useGameStore = create<GameStore>()(
           selectedStudentId: null,
           mainView: tab === 'BUILD' ? 'CAMPUS' : s.mainView,
           placingFacilityType: tab === 'BUILD' ? s.placingFacilityType : null,
+          movingFacilityId: tab === 'BUILD' ? s.movingFacilityId : null,
         }));
       },
 
@@ -2213,8 +2221,42 @@ export const useGameStore = create<GameStore>()(
         playSfx('click', get().soundEnabled);
         set((s) => ({
           placingFacilityType: type,
+          movingFacilityId: null,
           mainView: type ? 'CAMPUS' : s.mainView,
         }));
+      },
+
+      setMovingFacility: (facilityId) => {
+        playSfx('click', get().soundEnabled);
+        set((s) => ({
+          movingFacilityId: facilityId,
+          placingFacilityType: null,
+          mainView: facilityId ? 'CAMPUS' : s.mainView,
+        }));
+      },
+
+      moveFacilityTo: (facilityId, gridX, gridY) => {
+        const state = get();
+        const fac = state.facilities.find((f) => f.id === facilityId);
+        if (!fac) return false;
+        if (!canPlaceFacilityAt(state.gridSize, state.facilities, fac.type, gridX, gridY, fac.id)) {
+          playSfx('alert', state.soundEnabled);
+          return false;
+        }
+        playSfx('build', state.soundEnabled);
+        const spec = FACILITY_SPECS[fac.type];
+        set({
+          facilities: state.facilities.map((f) =>
+            f.id === facilityId ? { ...f, gridX, gridY } : f
+          ),
+          movingFacilityId: null,
+          toastMessage: {
+            text: `📦 ${spec.name} 위치 이동 완료!`,
+            tone: 'sky',
+            id: Date.now(),
+          },
+        });
+        return true;
       },
 
       placeFacilityAt: (type, gridX, gridY) => {
@@ -2522,6 +2564,7 @@ export const useGameStore = create<GameStore>()(
           toastMessage: _t,
           celebration: _c,
           placingFacilityType: _p,
+          movingFacilityId: _m,
           ...persisted
         } = state;
         return persisted;

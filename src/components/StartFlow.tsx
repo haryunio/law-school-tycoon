@@ -143,16 +143,6 @@ export function StartFlow() {
               </button>
             )}
           </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-500">
-            <span>2.5D 도트 캠퍼스 빌더</span>
-            <span>/</span>
-            <span>개별 재학생 시뮬레이션</span>
-            <span>/</span>
-            <span>20슬롯 교수 가챠</span>
-            <span>/</span>
-            <span>자동 저장 지원</span>
-          </div>
         </div>
       </div>
     );
