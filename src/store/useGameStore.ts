@@ -444,23 +444,21 @@ export const useGameStore = create<GameStore>()(
           faculty.monthlyPayroll + campus.monthlyMaintenance + getPolicyMonthlyCost(state.policies);
         const monthlyFacilityRev = campus.monthlyRevenue;
 
-        // 2) 발전기금 투자 시세 갱신 & 배당 수익
-        let monthlyDividend = 0;
+        // 2) 발전기금 투자 시세 갱신 & 채권 이자 / 주식 배당 / 부동산 월세 정산
+        let bondInterest = 0;
+        let stockDividend = 0;
+        let realEstateRent = 0;
         const updatedInvestments = state.investments.map((asset) => {
-          const drift =
-            asset.category === 'BOND'
-              ? 0.0025
-              : asset.category === 'ETF'
-              ? 0.008
-              : asset.category === 'REAL_ESTATE'
-              ? 0.003
-              : asset.category === 'THEME_STOCK'
-              ? 0.004
-              : 0.008;
           const shock = (Math.random() - 0.5) * 2 * asset.volatility;
-          const nextPrice = Math.max(100, Math.round(asset.currentPrice * (1 + drift + shock)));
-          if (asset.ownedUnits > 0 && asset.monthlyDividendRate) {
-            monthlyDividend += Math.round(asset.ownedUnits * nextPrice * asset.monthlyDividendRate);
+          const nextPrice = Math.max(
+            100,
+            Math.round(asset.currentPrice * (1 + (asset.drift ?? 0.002) + shock))
+          );
+          if (asset.ownedUnits > 0 && asset.annualYieldRate > 0) {
+            const income = Math.round((asset.ownedUnits * nextPrice * asset.annualYieldRate) / 12);
+            if (asset.category === 'BOND') bondInterest += income;
+            else if (asset.category === 'STOCK') stockDividend += income;
+            else if (asset.category === 'REAL_ESTATE') realEstateRent += income;
           }
           return {
             ...asset,
@@ -468,8 +466,9 @@ export const useGameStore = create<GameStore>()(
             priceHistory: [...asset.priceHistory.slice(-11), nextPrice],
           };
         });
+        const totalInvestIncome = bondInterest + stockDividend + realEstateRent;
 
-        let nextBudget = state.budget - monthlyExpense + monthlyFacilityRev + monthlyDividend;
+        let nextBudget = state.budget - monthlyExpense + monthlyFacilityRev + totalInvestIncome;
         let nextYear = state.year;
         let nextCalendarYear = state.calendarYear;
         let nextMonth = state.month + 1;
@@ -1153,9 +1152,7 @@ export const useGameStore = create<GameStore>()(
           (acc, a) => acc + a.ownedUnits * a.currentPrice,
           0
         );
-        const highRiskAssets = updatedInvestments.filter(
-          (a) => a.category === 'THEME_STOCK' || a.category === 'CRYPTO'
-        );
+        const highRiskAssets = updatedInvestments.filter((a) => Boolean(a.isHighRisk));
         const highRiskVal = highRiskAssets.reduce((acc, a) => acc + a.ownedUnits * a.currentPrice, 0);
         const highRiskPnl = highRiskAssets.reduce(
           (acc, a) => acc + a.ownedUnits * (a.currentPrice - a.avgBuyPrice),
@@ -1276,6 +1273,17 @@ export const useGameStore = create<GameStore>()(
           }
         }
 
+        // 월간 투자 현금흐름 로그 (이자/배당/월세 발생 시)
+        if (totalInvestIncome > 0) {
+          const parts: string[] = [];
+          if (bondInterest > 0) parts.push(`채권이자 ${formatManWon(bondInterest)}`);
+          if (stockDividend > 0) parts.push(`배당 ${formatManWon(stockDividend)}`);
+          if (realEstateRent > 0) parts.push(`월세 ${formatManWon(realEstateRent)}`);
+          addedLogs.push(
+            makeLog(nextYear, nextMonth, `투자 현금수익 (${parts.join(', ')})`, totalInvestIncome, 'INVEST')
+          );
+        }
+
         // 월간 운영비 요약 로그 기록
         addedLogs.push(
           makeLog(
@@ -1284,7 +1292,7 @@ export const useGameStore = create<GameStore>()(
             `월간 운영비 (교수 급여 ${formatManWon(faculty.monthlyPayroll)}, 시설 ${formatManWon(
               campus.monthlyMaintenance
             )})`,
-            -(monthlyExpense - monthlyFacilityRev - monthlyDividend),
+            -(monthlyExpense - monthlyFacilityRev),
             'SALARY'
           )
         );
@@ -1607,7 +1615,7 @@ export const useGameStore = create<GameStore>()(
             if (choice === 'A') {
               let recovered = 0;
               investments = investments.map((a) => {
-                if ((a.category === 'THEME_STOCK' || a.category === 'CRYPTO') && a.ownedUnits > 0) {
+                if (a.isHighRisk && a.ownedUnits > 0) {
                   recovered += a.ownedUnits * a.currentPrice;
                   return { ...a, ownedUnits: 0, avgBuyPrice: 0 };
                 }
@@ -2440,7 +2448,13 @@ export const useGameStore = create<GameStore>()(
             return { ...a, ownedUnits: newUnits, avgBuyPrice: newAvg };
           }),
           financialLogs: [
-            makeLog(state.year, state.month, `[투자 매수] ${asset.name} ${units}주`, -totalCost, 'INVEST'),
+            makeLog(
+              state.year,
+              state.month,
+              `[투자 매수] ${asset.name} ${units}${asset.unitLabel}`,
+              -totalCost,
+              'INVEST'
+            ),
             ...state.financialLogs,
           ].slice(0, 40),
         });
@@ -2461,7 +2475,13 @@ export const useGameStore = create<GameStore>()(
             return { ...a, ownedUnits: rem, avgBuyPrice: rem === 0 ? 0 : a.avgBuyPrice };
           }),
           financialLogs: [
-            makeLog(state.year, state.month, `[투자 매도] ${asset.name} ${units}주`, proceeds, 'INVEST'),
+            makeLog(
+              state.year,
+              state.month,
+              `[투자 매도] ${asset.name} ${units}${asset.unitLabel}`,
+              proceeds,
+              'INVEST'
+            ),
             ...state.financialLogs,
           ].slice(0, 40),
         });
@@ -2475,7 +2495,29 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: 'law-school-tycoon-save-v2',
-      partialize: (state) => {
+      version: 3,
+      migrate: (persistedState: unknown, version: number): Partial<GameState> => {
+        const st = persistedState as Partial<GameState> | undefined;
+        if (!st) return {};
+        if (version < 3) {
+          // 구 5종 투자 포트폴리오 보유액 현금 환산 후 신규 12종(채권3/주식5/부동산4)으로 업그레이드
+          const oldInv = Array.isArray(st.investments) ? st.investments : [];
+          const refund = oldInv.reduce(
+            (acc, a) => acc + (a.ownedUnits ?? 0) * (a.currentPrice ?? 0),
+            0
+          );
+          return {
+            ...st,
+            budget: (st.budget ?? 35000) + refund,
+            investments: INITIAL_INVESTMENTS.map((a) => ({
+              ...a,
+              priceHistory: [...a.priceHistory],
+            })),
+          };
+        }
+        return st;
+      },
+      partialize: (state): Partial<GameState> => {
         const {
           toastMessage: _t,
           celebration: _c,

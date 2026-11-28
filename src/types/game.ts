@@ -207,16 +207,22 @@ export interface PolicySettings {
   eliteTrackActive: boolean;
 }
 
+export type InvestmentCategory = 'BOND' | 'STOCK' | 'REAL_ESTATE';
+
 export interface InvestmentAsset {
   id: string;
   name: string;
-  category: 'BOND' | 'ETF' | 'THEME_STOCK' | 'CRYPTO' | 'REAL_ESTATE';
+  category: InvestmentCategory;
+  subLabel: string;
+  unitLabel: string;
   currentPrice: number;
   priceHistory: number[];
   volatility: number;
+  drift: number;
+  annualYieldRate: number;
+  isHighRisk?: boolean;
   ownedUnits: number;
   avgBuyPrice: number;
-  monthlyDividendRate?: number;
 }
 
 export interface RivalSchool {
