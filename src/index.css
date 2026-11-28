@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --color-navy-950: #070b14;
+  --color-navy-900: #0c1220;
+  --color-navy-850: #11192c;
+  --color-navy-800: #162038;
+  --color-navy-750: #1c2947;
+  --color-navy-700: #243459;
+  --color-gold-400: #f2c96b;
+  --color-gold-500: #d9a73e;
+  --color-gold-600: #b88422;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #070b14;
+    color: #e2e8f0;
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum" on, "lnum" on;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(12, 18, 32, 0.7);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(51, 65, 85, 0.75);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(217, 167, 62, 0.65);
+}
+
+/* Law parchment / gold accent utility */
+.panel-surface {
+  background: linear-gradient(180deg, rgba(17, 25, 44, 0.96) 0%, rgba(11, 17, 30, 0.98) 100%);
+  border: 1px solid rgba(51, 65, 85, 0.55);
+}
+
+.gold-border-glow {
+  border-color: rgba(217, 167, 62, 0.45);
+  box-shadow: 0 0 18px rgba(217, 167, 62, 0.08), inset 0 1px 0 rgba(242, 201, 107, 0.12);
+}
+
+/* News ticker animation */
+@keyframes ticker-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-ticker {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: ticker-marquee 38s linear infinite;
+}
+
+.animate-ticker:hover {
+  animation-play-state: paused;
+}
+
+/* Custom range slider styling */
+input[type="range"] {
+  accent-color: #d9a73e;
+}
